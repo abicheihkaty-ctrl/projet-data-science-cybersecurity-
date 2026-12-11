@@ -29,8 +29,6 @@ projet-data-science-cybersecurity/
 
 ## Environnement et installation
 
-Sous Windows PowerShell :
-
 ```powershell
 python -m venv .venv
 .venv\Scripts\Activate.ps1
@@ -40,11 +38,9 @@ pip install -r requirements.txt
 ## Exécution
 
 1. Ouvrir `notebooks/00_cours_S1.ipynb` dans VS Code.
-2. Sélectionner le noyau `.venv`.
-3. Exécuter toutes les cellules avec **Run All**.
    Ce notebook génère `data/raw/dataset.csv` et calcule l'entropie.
-4. Exécuter `notebooks/01_exploration.ipynb` avec **Run All**.
-5. Depuis la racine du projet, exécuter :
+2. Exécuter `notebooks/01_exploration.ipynb` avec **Run All**.
+3. Exécuter les scripts :
 
 ```powershell
 python src/data_prep.py
@@ -53,6 +49,7 @@ python src/train_model.py
 
 Le nettoyage produit `data/processed/clean.csv`.
 Le modèle entraîné est sauvegardé dans `models/decision_tree.pkl`.
+
 
 ## Algorithme
 
