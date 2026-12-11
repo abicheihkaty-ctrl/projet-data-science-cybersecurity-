@@ -1,46 +1,37 @@
+﻿# Data Science et IA pour la Cybersécurité
 
-# Data Science et IA pour la Cybersécurité
+## Objectif
+Créer un projet Python reproductible : générer des logs réseau, explorer les données et implémenter un arbre de décision from scratch avec l'entropie de Shannon et le gain d'information.
 
-## Description
-Ce projet applique les notions des trois premiers chapitres du cours de Data Science et IA pour la cybersécurité.
-
-L'objectif est d'étudier des noms de domaine et de construire un modèle simple permettant de distinguer les domaines normaux des domaines suspects.
-
-## Structure du projet
-
-- data/raw : données originales
-- data/processed : données traitées et résultats
+## Structure
+- data/raw : données originales générées
+- data/processed : données nettoyées et résultats
 - notebooks : notebooks d'analyse
 - src : scripts Python
+- models : modèle entraîné sauvegardé
 
-## Fonctionnalités
+## Installation
 
-1. Génération d'un jeu de données de domaines.
-2. Exploration des données avec Pandas.
-3. Calcul de l'entropie de Shannon.
-4. Extraction des caractéristiques lexicales.
-5. Implémentation d'un arbre de décision from scratch avec Entropy et Information Gain.
-6. Prédiction des classes et sauvegarde des résultats.
+### Windows (PowerShell)
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
 
-## Technologies utilisées
-
-- Python
-- Pandas
-- NumPy
-- Matplotlib
-- Seaborn
+### macOS / Linux
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
 
 ## Exécution
+1. Ouvrir notebooks/00_cours_S1.ipynb dans VS Code et exécuter toutes les cellules avec le noyau .venv.
+2. Le notebook génère data/raw/dataset.csv.
+3. Exécuter : python src/data_prep.py
+4. Exécuter : python src/train_model.py
+5. Ouvrir notebooks/01_exploration.ipynb pour explorer les données.
 
-Activer l'environnement virtuel puis exécuter :
+## Algorithme
+L'arbre de décision est implémenté manuellement dans src/decision_tree.py.
+Aucune bibliothèque de Machine Learning prête à l'emploi (comme scikit-learn) n'est utilisée.
 
-```bash
-python src/generate_data.py
-python src/explore_data.py
-python src/decision_tree.py
-```
-
-## Remarque
-
-Le jeu de données utilisé est synthétique et destiné à des fins pédagogiques.
-La précision de 100 % obtenue est mesurée sur les données d'entraînement et ne représente pas une évaluation sur des données indépendantes.
+## Reproductibilité
+La graine aléatoire 42 est utilisée pour la génération des données et la séparation entraînement/test.
