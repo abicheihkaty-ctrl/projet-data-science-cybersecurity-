@@ -1,142 +1,119 @@
 
-import pandas as pd
-import math
-
-# Calculer l'entropie
-def entropy(labels):
-    total = len(labels)
-
-    if total == 0:
-        return 0
-
-    probabilities = labels.value_counts(normalize=True)
-
-    return -sum(
-        p * math.log2(p)
-        for p in probabilities
-    )
+import numpy as np
 
 
-# Calculer le gain d'information
-def information_gain(data, feature, threshold):
-    parent_entropy = entropy(data["label"])
+class DecisionTreeScratch:
 
-    left = data[data[feature] <= threshold]
-    right = data[data[feature] > threshold]
+    def __init__(self, max_depth=5):
+        self.max_depth = max_depth
+        self.tree = None
 
-    if len(left) == 0 or len(right) == 0:
-        return 0
+    # Calculer l'entropie
+    def _entropy(self, y):
+        classes, counts = np.unique(y, return_counts=True)
+        probs = counts / len(y)
+        return -np.sum(probs * np.log2(probs))
 
-    weighted_entropy = (
-        len(left) / len(data) * entropy(left["label"])
-        + len(right) / len(data) * entropy(right["label"])
-    )
+    # Calculer le gain d'information
+    def _information_gain(self, y, y_left, y_right):
+        w_left = len(y_left) / len(y)
+        w_right = len(y_right) / len(y)
 
-    return parent_entropy - weighted_entropy
-
-
-# Construire l'arbre de décision
-def build_tree(data, features, depth=0, max_depth=3):
-
-    labels = data["label"]
-
-    # Si tous les exemples ont la même classe
-    if labels.nunique() == 1:
-        return labels.iloc[0]
-
-    # Arrêter si la profondeur maximale est atteinte
-    if depth >= max_depth or not features:
-        return labels.mode().iloc[0]
-
-    best_feature = None
-    best_threshold = None
-    best_gain = 0
+        return (
+            self._entropy(y)
+            - w_left * self._entropy(y_left)
+            - w_right * self._entropy(y_right)
+        )
 
     # Chercher la meilleure séparation
-    for feature in features:
-        values = sorted(data[feature].unique())
+    def _best_split(self, X, y):
+        best_gain = 0
+        best_feature = None
+        best_threshold = None
 
-        thresholds = [
-            (values[i] + values[i + 1]) / 2
-            for i in range(len(values) - 1)
-        ]
+        n_features = X.shape[1]
 
-        for threshold in thresholds:
-            gain = information_gain(data, feature, threshold)
+        for feature in range(n_features):
+            values = np.unique(X[:, feature])
 
-            if gain > best_gain:
-                best_gain = gain
-                best_feature = feature
-                best_threshold = threshold
+            thresholds = (
+                (values[:-1] + values[1:]) / 2
+            )
 
-    # Aucune séparation utile
-    if best_feature is None:
-        return labels.mode().iloc[0]
+            for threshold in thresholds:
+                left_mask = X[:, feature] <= threshold
+                right_mask = X[:, feature] > threshold
 
-    # Construire les deux branches
-    left = data[data[best_feature] <= best_threshold]
-    right = data[data[best_feature] > best_threshold]
+                y_left = y[left_mask]
+                y_right = y[right_mask]
 
-    remaining_features = [
-        f for f in features if f != best_feature
-    ]
+                if len(y_left) == 0 or len(y_right) == 0:
+                    continue
 
-    return {
-        "feature": best_feature,
-        "threshold": best_threshold,
-        "left": build_tree(
-            left, remaining_features, depth + 1, max_depth
-        ),
-        "right": build_tree(
-            right, remaining_features, depth + 1, max_depth
-        )
-    }
+                gain = self._information_gain(
+                    y, y_left, y_right
+                )
 
+                if gain > best_gain:
+                    best_gain = gain
+                    best_feature = feature
+                    best_threshold = threshold
 
-# Prédire la classe d'un exemple
-def predict(row, tree):
+        return best_feature, best_threshold, best_gain
 
-    if not isinstance(tree, dict):
-        return tree
+    # Construire l'arbre récursivement
+    def _build_tree(self, X, y, depth=0):
+        majority_class = np.bincount(y).argmax()
 
-    feature = tree["feature"]
+        if (
+            depth >= self.max_depth
+            or len(np.unique(y)) == 1
+            or len(y) < 2
+        ):
+            return {"value": majority_class}
 
-    if row[feature] <= tree["threshold"]:
-        return predict(row, tree["left"])
+        feature, threshold, gain = self._best_split(X, y)
 
-    return predict(row, tree["right"])
+        if feature is None or gain <= 0:
+            return {"value": majority_class}
 
+        left_mask = X[:, feature] <= threshold
+        right_mask = X[:, feature] > threshold
 
-# Programme principal
-if __name__ == "__main__":
+        return {
+            "feature": feature,
+            "threshold": threshold,
+            "left": self._build_tree(
+                X[left_mask], y[left_mask], depth + 1
+            ),
+            "right": self._build_tree(
+                X[right_mask], y[right_mask], depth + 1
+            )
+        }
 
-    data = pd.read_csv("data/raw/domains.csv")
+    # Entraîner l'arbre
+    def fit(self, X, y):
+        X = np.asarray(X)
+        y = np.asarray(y, dtype=int)
 
-    features = [
-        "length",
-        "entropy",
-        "digits",
-        "hyphens"
-    ]
+        self.tree = self._build_tree(X, y)
+        return self
 
-    tree = build_tree(data, features)
+    # Prédire une seule ligne
+    def _predict_one(self, row, node):
+        if "value" in node:
+            return node["value"]
 
-    data["prediction"] = data.apply(
-        lambda row: predict(row, tree),
-        axis=1
-    )
+        if row[node["feature"]] <= node["threshold"]:
+            return self._predict_one(row, node["left"])
 
-    print("--- Arbre de décision ---")
-    print(tree)
+        return self._predict_one(row, node["right"])
 
-    print("\n--- Résultats des prédictions ---")
-    print(data[["domain", "label", "prediction"]])
+    # Prédire plusieurs lignes
+    def predict(self, X):
+        X = np.asarray(X)
 
-    accuracy = (
-        data["label"] == data["prediction"]
-    ).mean() * 100
-
-    print(f"\nAccuracy: {accuracy:.2f}%")
-    data.to_csv("data/processed/predictions.csv", index=False)
-
-print("\nPredictions saved successfully!")
+        return np.array([
+            self._predict_one(row, self.tree)
+            for row in X
+        ])
