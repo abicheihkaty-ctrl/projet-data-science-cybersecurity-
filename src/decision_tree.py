@@ -1,86 +1,78 @@
-
-import numpy as np
+﻿import numpy as np
 
 
 class DecisionTreeScratch:
-
     def __init__(self, max_depth=5):
         self.max_depth = max_depth
         self.tree = None
 
-    # Calculer l'entropie
     def _entropy(self, y):
-        classes, counts = np.unique(y, return_counts=True)
-        probs = counts / len(y)
-        return -np.sum(probs * np.log2(probs))
+        if len(y) == 0:
+            return 0.0
 
-    # Calculer le gain d'information
+        _, counts = np.unique(y, return_counts=True)
+        probabilities = counts / len(y)
+        return -np.sum(probabilities * np.log2(probabilities))
+
     def _information_gain(self, y, y_left, y_right):
-        w_left = len(y_left) / len(y)
-        w_right = len(y_right) / len(y)
+        if len(y_left) == 0 or len(y_right) == 0:
+            return 0.0
 
-        return (
-            self._entropy(y)
-            - w_left * self._entropy(y_left)
-            - w_right * self._entropy(y_right)
+        parent_entropy = self._entropy(y)
+        weighted_entropy = (
+            len(y_left) / len(y) * self._entropy(y_left)
+            + len(y_right) / len(y) * self._entropy(y_right)
         )
+        return parent_entropy - weighted_entropy
 
-    # Chercher la meilleure séparation
     def _best_split(self, X, y):
-        best_gain = 0
-        best_feature = None
-        best_threshold = None
+        best_gain = 0.0
+        best_split = None
 
-        n_features = X.shape[1]
-
-        for feature in range(n_features):
+        for feature in range(X.shape[1]):
             values = np.unique(X[:, feature])
 
-            thresholds = (
-                (values[:-1] + values[1:]) / 2
-            )
+            if len(values) < 2:
+                continue
+
+            thresholds = (values[:-1] + values[1:]) / 2
 
             for threshold in thresholds:
                 left_mask = X[:, feature] <= threshold
-                right_mask = X[:, feature] > threshold
-
-                y_left = y[left_mask]
-                y_right = y[right_mask]
-
-                if len(y_left) == 0 or len(y_right) == 0:
-                    continue
+                right_mask = ~left_mask
 
                 gain = self._information_gain(
-                    y, y_left, y_right
+                    y, y[left_mask], y[right_mask]
                 )
 
                 if gain > best_gain:
                     best_gain = gain
-                    best_feature = feature
-                    best_threshold = threshold
+                    best_split = (feature, threshold)
 
-        return best_feature, best_threshold, best_gain
+        return best_split
 
-    # Construire l'arbre récursivement
     def _build_tree(self, X, y, depth=0):
-        majority_class = np.bincount(y).argmax()
+        classes, counts = np.unique(y, return_counts=True)
+        majority_class = classes[np.argmax(counts)]
 
         if (
-            depth >= self.max_depth
-            or len(np.unique(y)) == 1
+            len(classes) == 1
+            or depth >= self.max_depth
             or len(y) < 2
         ):
-            return {"value": majority_class}
+            return {"leaf": True, "value": majority_class}
 
-        feature, threshold, gain = self._best_split(X, y)
+        split = self._best_split(X, y)
 
-        if feature is None or gain <= 0:
-            return {"value": majority_class}
+        if split is None:
+            return {"leaf": True, "value": majority_class}
 
+        feature, threshold = split
         left_mask = X[:, feature] <= threshold
-        right_mask = X[:, feature] > threshold
+        right_mask = ~left_mask
 
         return {
+            "leaf": False,
             "feature": feature,
             "threshold": threshold,
             "left": self._build_tree(
@@ -91,17 +83,14 @@ class DecisionTreeScratch:
             )
         }
 
-    # Entraîner l'arbre
     def fit(self, X, y):
-        X = np.asarray(X)
-        y = np.asarray(y, dtype=int)
-
+        X = np.asarray(X, dtype=float)
+        y = np.asarray(y)
         self.tree = self._build_tree(X, y)
         return self
 
-    # Prédire une seule ligne
     def _predict_one(self, row, node):
-        if "value" in node:
+        if node["leaf"]:
             return node["value"]
 
         if row[node["feature"]] <= node["threshold"]:
@@ -109,9 +98,8 @@ class DecisionTreeScratch:
 
         return self._predict_one(row, node["right"])
 
-    # Prédire plusieurs lignes
     def predict(self, X):
-        X = np.asarray(X)
+        X = np.asarray(X, dtype=float)
 
         return np.array([
             self._predict_one(row, self.tree)
